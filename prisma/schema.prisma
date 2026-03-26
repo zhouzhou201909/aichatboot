@@ -1,0 +1,132 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  username  String   @unique
+  password  String
+  name      String?
+  role      String   @default("USER")
+  avatar    String?
+  isBlacklisted Boolean @default(false)
+  blacklistedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  sessions              Session[]
+  chats                 Chat[]
+  imageGenerationUsages DailyImageGenerationUsage[]
+  webSearchUsages       DailyWebSearchUsage[]
+
+  @@map("users")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model Chat {
+  id        String   @id @default(cuid())
+  title     String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  messages Message[]
+
+  @@map("chats")
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  content   String
+  role      String
+  attachments Json?
+  chatId    String
+  chat      Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@map("messages")
+}
+
+model VerificationCode {
+  id        String   @id @default(cuid())
+  email     String
+  code      String
+  expires   DateTime
+  createdAt DateTime @default(now())
+
+  @@unique([email])
+  @@map("verification_codes")
+}
+
+model CarouselConfig {
+  key          String          @id
+  designWidth  Int             @default(1600)
+  designHeight Int             @default(320)
+  autoplayMs   Int             @default(5000)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  slides       CarouselSlide[]
+
+  @@map("carousel_configs")
+}
+
+model CarouselSlide {
+  id        String         @id @default(cuid())
+  configKey String         @default("home")
+  imageName String
+  imageData String         @db.Text
+  sortOrder Int            @default(0)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  config    CarouselConfig @relation(fields: [configKey], references: [key], onDelete: Cascade)
+
+  @@index([configKey, sortOrder])
+  @@map("carousel_slides")
+}
+
+model DailyImageGenerationUsage {
+  id        String   @id @default(cuid())
+  userId    String
+  usageDate String
+  count     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, usageDate])
+  @@map("daily_image_generation_usages")
+}
+
+model DailyWebSearchUsage {
+  id        String   @id @default(cuid())
+  userId    String
+  usageDate String
+  count     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, usageDate])
+  @@map("daily_web_search_usages")
+}
